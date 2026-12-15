@@ -61,8 +61,11 @@ class Block:
         return self.transactions_root
 
     def get_header_hash(self):
-        header = [self.parent_hash, self.transactions_hash(), self.timestamp, self.difficulty, self.nonce]
-        return compute_hash(header)
+        # Used by chain sync to find the common block, so it must identify the block uniquely: out-of-turn
+        # blocks signed on the same parent at the same timestamp with the same mempool differ only by
+        # miner_id (and a nonce in 0-1000). Without miner_id, colliding blocks were taken as common and the
+        # partial chain sent back never fit, leaving the requesting robot stuck on its fork for good.
+        return self.compute_block_hash()
 
     def increase_nonce(self):  ###### POW
         self.nonce += 1
@@ -458,7 +461,7 @@ class State(StateMixin):
         while len(task2_cluster_deposits) < len(task1_cluster_deposits):
             task2_cluster_deposits.append(0)
         all_freeespace_clusters = []
-        for idx in range(max(clusterResult) - 1):
+        for idx in range(max(clusterResult)):
             if task1_cluster_deposits[idx] == 0 and task2_cluster_deposits[idx] != 0:  # free space only deposit
                 all_freeespace_clusters.append(idx + 1)
         # process all task 2 votes
@@ -489,20 +492,20 @@ class State(StateMixin):
         while len(task2_cluster_deposits) < len(task1_cluster_deposits):
             task2_cluster_deposits.append(0)
         all_freeespace_clusters = []
-        for idx in range(max(clusterResult) - 1):
+        for idx in range(max(clusterResult)):
             if task1_cluster_deposits[idx] == 0 and task2_cluster_deposits[idx] != 0:  # free space only deposit
                 all_freeespace_clusters.append(idx + 1)
         posClusters = []
         posClustersDeposits = []
-        for idx in range(max(clusterResult) - 1):
+        for idx in range(max(clusterResult)):
             if task1_cluster_deposits[idx] != 0:
                 posClusters.append(idx + 1)
                 posClustersDeposits.append(task1_cluster_deposits[idx] + task2_cluster_deposits[idx])
         cluster_to_keep = []
         if len(posClusters) > self.maxClusters:
-            while len(cluster_to_keep) < self.maxClusters:
-                cluster_to_keep.append(posClusters.index(max(posClustersDeposits)))
-                posClustersDeposits[max(posClustersDeposits)] = 0
+            # keep the maxClusters landmark clusters with the largest deposits (ties: lowest cluster id first)
+            ranked = sorted(range(len(posClusters)), key=lambda i: posClustersDeposits[i], reverse=True)
+            cluster_to_keep = [posClusters[i] for i in ranked[:int(self.maxClusters)]]
             cluster_to_keep += all_freeespace_clusters
             for dpidx, voteDp in enumerate(self.task_tree.root.get_child("TaskNode2").reports):
                 if self.task_tree.root.get_child("TaskNode2").reports[dpidx][1] != -1 and self.task_tree.root.get_child("TaskNode2").reports[dpidx][2] == 0 and self.task_tree.root.get_child("TaskNode2").reports[dpidx][5] != 0 and \

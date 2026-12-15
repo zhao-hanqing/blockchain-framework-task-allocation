@@ -142,17 +142,18 @@ class Node:
             return
 
         if chain[0].parent_hash == self.get_block(height).hash:
+            # retrieving transactions of the discarded blocks, otherwise they are lost
+            # while get_transaction_receipt() keeps reporting them as included
+            for block in self.chain[height+1:]:
+                for transaction in block.data:
+                    self.add_to_mempool(transaction)
+                    self.previous_transactions_id.discard(transaction.id)
+
             # update mempool
             for block in chain:
                 for transaction in block.data:
                     self.mempool.pop(transaction.id, None)
                     self.previous_transactions_id.add(transaction.id)
-
-            # retrieving possible missed transactions
-            for block in self.chain[height+1:]:
-                for transaction in block.data:
-                    if transaction.id not in self.previous_transactions_id:
-                        self.add_to_mempool(transaction)
 
             # Replace self chain with the other chain
             del self.chain[height+1:]

@@ -2,7 +2,7 @@
 import random, math
 import time
 import logging
-from aux import Vector2D
+from auxiliary import Vector2D
 from slamEKF_bb import ekf_slam, zeros_matrix, identity_matrix, get_matrix_inv, set_LM_Pos_into_state, get_LM_Pos_from_state
 
 class GPS(object):

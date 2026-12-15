@@ -4,6 +4,7 @@ from toychain.src.wire import to_wire, from_wire
 import threading
 
 import socket
+import struct
 import time
 import urllib.parse
 from queue import Queue
@@ -13,6 +14,11 @@ from toychain.src import constants
 from toychain.src.MessageHandler import MessageHandler
 from toychain.src.constants import ENCODING
 
+import logging
+logger = logging.getLogger('w3')
+
+# Every message is prefixed with its length so the receiver knows when it has all of it
+HEADER = struct.Struct('!Q')
 
 
 
@@ -50,13 +56,17 @@ class NodeServerThread(threading.Thread):
                 self.sock.settimeout(5)
                 self.sock.listen(1)
                 client_sock, client_address = self.sock.accept()
-                self.handle_connection(client_sock)
 
             except socket.timeout:
-                pass
+                continue
 
-            except Exception as e:
-                raise e
+            # A failed exchange with one peer must not kill the server, otherwise no peer can sync from this node again
+            try:
+                self.handle_connection(client_sock)
+            except Exception:
+                logger.exception(f"Node {self.id} failed to answer {client_address}")
+            finally:
+                client_sock.close()
 
             sleep(0.00001)
 
@@ -70,7 +80,7 @@ class NodeServerThread(threading.Thread):
         """
 
         # Receive request
-        data = sock.recv(655360)
+        data = self.receive(sock)
         request = from_wire(pickle.loads(data))
         #request = pickle.loads(data)
         #print("this req data: ", request)
@@ -97,10 +107,14 @@ class NodeServerThread(threading.Thread):
             self.send(pickle.dumps(to_wire(request)), sock)
         except Exception as e:
             print(f"Error Connecting to Address : {address}")
+            sock.close()
             raise e
             
         # Get the answer
-        data = self.receive(sock)
+        try:
+            data = self.receive(sock)
+        finally:
+            sock.close()
         try:
             answer = from_wire(pickle.loads(data))  # decode after receive
             #answer = pickle.loads(data)
@@ -109,20 +123,31 @@ class NodeServerThread(threading.Thread):
             raise e
         self.message_handler.handle_answer(answer)
 
-        sock.close()
-
     def stop(self):
         self.terminate_flag.set()
 
     def send(self, data, sock):
-        sock.sendall(data)
+        sock.sendall(HEADER.pack(len(data)) + data)
 
 
     def receive(self, sock):
+        """
+        Reads one length-prefixed message. A single recv() may return only part of a large
+        message (e.g. a partial chain), so keep reading until the announced length has arrived.
+        """
+        size = HEADER.unpack(self._recv_exact(sock, HEADER.size))[0]
+        if size > self.max_packet:
+            # print('New max packet:', size)
+            self.max_packet = size
+        return self._recv_exact(sock, size)
+
+    def _recv_exact(self, sock, size):
         data = []
-        packet = sock.recv(655360)
-        if len(packet) > self.max_packet:
-            # print('New max packet:', len(packet))
-            self.max_packet = len(packet)
-        data.append(packet)
+        remaining = size
+        while remaining > 0:
+            packet = sock.recv(min(remaining, 65536))
+            if not packet:
+                raise ConnectionError(f"Connection closed with {remaining} of {size} bytes missing")
+            data.append(packet)
+            remaining -= len(packet)
         return b"".join(data)

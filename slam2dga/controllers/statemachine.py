@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import time
 from aenum import Enum, auto
-from aux import Timer
+from auxiliary import Timer
 
 class Idle(Enum):
     IDLE    = 1

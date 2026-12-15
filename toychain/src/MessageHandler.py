@@ -111,12 +111,14 @@ class MessageHandler:
         """
         Checks if one of the indicated blocks is in its chain
         """
+        height = None
         for block_info in block_info_list:
             block_header_hash = block_info[0]
             height = block_info[1]
             potential_common_block = self.node.get_block(height)
             if potential_common_block is None:
-                return None, None
+                # The requester's chain is longer (but lighter) than ours: keep looking further back
+                continue
             if block_header_hash == potential_common_block.get_header_hash():
                 # Common block found
                 partial_chain = []

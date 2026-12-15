@@ -89,19 +89,21 @@ class ChainPinger():
 
     def run(self):
         peer_list = copy.copy(self.node.peers) # To avoid iterating on a changing size object
-        try:
-            for peer in peer_list:
+        for peer in peer_list:
+            # A network failure with one peer (refused, reset, truncated answer) only skips that peer;
+            # stopping the pinger here would leave this node unable to ever sync its chain again
+            try:
                 self.launch_sync(peer)
 
-            self.sleep = self.interval + (int(self.node.id)+ int(self.node.custom_timer.time())) % 10
+            except OSError as e:
+                print(e)
 
-        except (ConnectionAbortedError, BrokenPipeError) as e:
-            print(e)
+            except Exception as e:
+                self.stop()
+                raise e
 
-        except Exception as e:
-            self.stop()
-            raise e
-            
+        self.sleep = self.interval + (int(self.node.id)+ int(self.node.custom_timer.time())) % 10
+
     def step(self):
         if self.flag:
             if self.sleep > 0:
@@ -132,18 +134,18 @@ class MemPoolPinger():
 
     def run(self):
         peer_list = copy.copy(self.node.peers)  # To avoid iterating on a changing size object
-        try:
-            for peer in peer_list:
+        for peer in peer_list:
+            try:
                 self.launch_sync(peer)
 
-            self.sleep = self.interval + (int(self.node.id)+ int(self.node.custom_timer.time())) % 10
+            except OSError as e:
+                print(e)
 
-        except (ConnectionAbortedError, BrokenPipeError) as e:
-            print(e)
+            except Exception as e:
+                self.stop()
+                raise e
 
-        except Exception as e:
-            self.stop()
-            raise e
+        self.sleep = self.interval + (int(self.node.id)+ int(self.node.custom_timer.time())) % 10
 
     def step(self):
         if self.flag:

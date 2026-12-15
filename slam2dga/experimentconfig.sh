@@ -42,7 +42,7 @@ export INITBALANCE=20
 export MAXNEGCLUSTERS=5
 export SAVECONFIRMATION=1 #0: reject confirmed cluster immediately for repeat estimation of the action distribution, 1: save confirmed cluster
 export TASKREWARD=1 #0: TURN OFF TASK REWARD, as a baseline
-export LOADEAPARAMS=1 #0: will not load parameters of epsilon-greedy agent, 1: load them
+export LOADEAPARAMS=0 #0: will not load parameters of epsilon-greedy agent, 1: load them
 
 
 # [OTHER]

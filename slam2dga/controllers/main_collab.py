@@ -18,8 +18,8 @@ from controllers.movement import RandomWalk, Navigate, Odometry, OdoCompass
 from controllers.groundsensor import ResourceVirtualSensor, Resource
 from controllers.erandb import ERANDB
 from controllers.rgbleds import RGBLEDs
-from controllers.aux import *
-from controllers.aux import Timer
+from controllers.auxiliary import *
+from controllers.auxiliary import Timer
 from controllers.statemachine import *
 
 from controllers.control_params import params as cp
@@ -33,7 +33,7 @@ from toychain.src.consensus.ProofOfAuth import ProofOfAuthority
 from toychain.src.Transaction import Transaction
 from slamEKF_bb import ekf_slam, zeros_matrix, identity_matrix, get_matrix_inv
 from collections import defaultdict
-from aux import EpsilonGreedyAgent
+from auxiliary import EpsilonGreedyAgent
 import toychain.src.GPClustering_sym as gpc
 import sympy as sp
 
@@ -934,13 +934,15 @@ def destroy():
                  block.state.n
                  ])
         # remove all Gaussian process data buffer
-        for filename in os.listdir('./gpdatabuffer'):
-            file_path = os.path.join('./gpdatabuffer', filename)
-            try:
-                if os.path.isfile(file_path) or os.path.islink(file_path):
-                    os.remove(file_path)  # Remove the file
-            except Exception as e:
-                print(f'Failed to delete {file_path}. Reason: {e}')
+        # (the folder is only created once a report has been clustered, so it may not exist)
+        if os.path.isdir('./gpdatabuffer'):
+            for filename in os.listdir('./gpdatabuffer'):
+                file_path = os.path.join('./gpdatabuffer', filename)
+                try:
+                    if os.path.isfile(file_path) or os.path.islink(file_path):
+                        os.remove(file_path)  # Remove the file
+                except Exception as e:
+                    print(f'Failed to delete {file_path}. Reason: {e}')
 
     print('Killed robot ' + me.id)
 

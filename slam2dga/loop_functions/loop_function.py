@@ -11,7 +11,7 @@ sys.path += [os.environ['EXPERIMENTFOLDER']+'/controllers', \
              os.environ['EXPERIMENTFOLDER']+'/loop_functions', \
              os.environ['EXPERIMENTFOLDER']]
 
-from controllers.aux import Vector2D, Logger, Timer, Accumulator, mydict, identifiersExtract
+from controllers.auxiliary import Vector2D, Logger, Timer, Accumulator, mydict, identifiersExtract
 from controllers.groundsensor import Resource
 
 from controllers.control_params import params as cp
